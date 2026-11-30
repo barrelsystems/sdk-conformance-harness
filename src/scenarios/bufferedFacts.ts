@@ -7,8 +7,10 @@ import { UpdateState } from "../protocol/wireContract.js";
 import { withAdapter, type AdapterCommands } from "../fixtures/adapterFixture.js";
 
 const StoredFact = Schema.Struct({
-  kind: Schema.Literals(["lifecycleState", "updateError"]),
+  kind: Schema.Literals(["lifecycleState", "updateError", "targetVersion"]),
   state: Schema.optionalKey(UpdateState),
+  targetVersion: Schema.optionalKey(Schema.String),
+  channel: Schema.optionalKey(Schema.String),
   failure: Schema.optionalKey(Schema.Struct({ platformCode: Schema.String })),
   firstObservedAt: Schema.String,
   lastObservedAt: Schema.String,
@@ -128,7 +130,17 @@ const bufferMerge: Scenario = {
         let observed = false;
 
         for (let attempt = 0; attempt < 50; attempt++) {
-          if ((yield* readFacts(command)).some((fact) => fact.state?.type === "available")) {
+          const buffered = (yield* readFacts(command)).some(
+            (fact) => fact.state?.type === "available",
+          );
+          // An immediate check-in can acknowledge and clear the fact before inspection.
+          const reported = (yield* context.backend.receivedCheckIns()).some((checkIn) =>
+            checkIn.bufferedFacts?.some(
+              (fact) => fact.kind === "lifecycleState" && fact.state.type === "available",
+            ),
+          );
+
+          if (buffered || reported) {
             observed = true;
             break;
           }
@@ -136,7 +148,10 @@ const bufferMerge: Scenario = {
           yield* Effect.sleep("20 millis");
         }
 
-        ok(observed, "the production adapter must record its available transition in this buffer");
+        ok(
+          observed,
+          "the production adapter must buffer its available transition or report that buffered fact",
+        );
       }),
     ),
 };

@@ -39,7 +39,17 @@ export type UpdateState = typeof UpdateState.Type;
 
 export const BufferedFact = Schema.Union([
   Schema.Struct({
+    kind: Schema.Literal("targetVersion"),
+    targetVersion: Schema.String,
+    channel: Schema.String,
+    firstObservedAt: Schema.String,
+    lastObservedAt: Schema.String,
+    occurrenceCount: Schema.Number,
+  }),
+  Schema.Struct({
     kind: Schema.Literal("lifecycleState"),
+    targetVersion: Schema.optionalKey(Schema.String),
+    channel: Schema.optionalKey(Schema.String),
     firstObservedAt: Schema.String,
     lastObservedAt: Schema.String,
     occurrenceCount: Schema.Number,
@@ -47,6 +57,8 @@ export const BufferedFact = Schema.Union([
   }),
   Schema.Struct({
     kind: Schema.Literal("updateError"),
+    targetVersion: Schema.optionalKey(Schema.String),
+    channel: Schema.optionalKey(Schema.String),
     firstObservedAt: Schema.String,
     lastObservedAt: Schema.String,
     occurrenceCount: Schema.Number,
