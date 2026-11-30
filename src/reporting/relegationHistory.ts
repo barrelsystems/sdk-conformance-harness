@@ -28,9 +28,8 @@ export function readHistory(path: string): RunHistory {
   }
 }
 
-// Known limitation: a forked-PR CI run typically has no push-back access,
-// so nothing commits this write back -- the file resets to empty every
-// run there and relegation never accumulates.
+// History accumulates only if the caller preserves this file between runs.
+// Ephemeral CI must persist it explicitly.
 export function writeHistory(path: string, history: RunHistory): void {
   writeFileSync(path, `${JSON.stringify(history, null, 2)}\n`);
 }

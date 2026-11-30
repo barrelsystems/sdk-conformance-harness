@@ -51,9 +51,7 @@ jobs:
         run: pnpm build
 
   publish-dist:
-    # Downstream consumers install `#dist`, not `#master` -- its own
-    # prepare-triggered nested build is unreliable on GitHub's hosted
-    # runners specifically (confirmed unreproducible in Docker or locally).
+    # Publish compiled output so consumers need not build a Git dependency during install.
     if: github.event_name == 'push'
     needs: verify
     runs-on: ubuntu-latest
