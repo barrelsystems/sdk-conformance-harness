@@ -23,7 +23,7 @@ export const CreateAdapterResponse = Schema.Struct({ id: Schema.String });
 
 export const FactObservation = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("lifecycleState"), state: UpdateState }),
-  Schema.Struct({ kind: Schema.Literal("updateError"), platformCode: Schema.String }),
+  Schema.Struct({ kind: Schema.Literal("updateError"), errorCode: Schema.String }),
 ]);
 export type FactObservation = typeof FactObservation.Type;
 

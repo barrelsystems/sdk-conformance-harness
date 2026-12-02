@@ -31,8 +31,8 @@ export const UpdateState = Schema.Union([
   Schema.Struct({
     type: Schema.Literal("failed"),
     category: Schema.Literals(["check", "download", "updater"]),
-    code: Schema.String,
-    platformCode: Schema.String,
+    failureMode: Schema.String,
+    errorCode: Schema.NullOr(Schema.String),
   }),
 ]);
 export type UpdateState = typeof UpdateState.Type;
@@ -64,7 +64,7 @@ export const BufferedFact = Schema.Union([
     occurrenceCount: Schema.Number,
     phase: Schema.String,
     failureMode: Schema.String,
-    platformCode: Schema.String,
+    errorCode: Schema.NullOr(Schema.String),
   }),
 ]);
 export type BufferedFact = typeof BufferedFact.Type;
@@ -97,6 +97,7 @@ export const CheckInRequest = Schema.Struct({
   eventId: Uuid,
   checkedInAt: Timestamp,
   sdkVersion: Schema.String,
+  adapter: Schema.optionalKey(Schema.String),
   channel: Schema.String,
   observedVersion: Schema.String,
   platform: Schema.String,

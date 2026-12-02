@@ -11,7 +11,7 @@ const StoredFact = Schema.Struct({
   state: Schema.optionalKey(UpdateState),
   targetVersion: Schema.optionalKey(Schema.String),
   channel: Schema.optionalKey(Schema.String),
-  failure: Schema.optionalKey(Schema.Struct({ platformCode: Schema.String })),
+  failure: Schema.optionalKey(Schema.Struct({ errorCode: Schema.String })),
   firstObservedAt: Schema.String,
   lastObservedAt: Schema.String,
   occurrenceCount: Schema.Number,
@@ -40,8 +40,8 @@ function progress(value: number): FactObservation {
   return { kind: "lifecycleState", state: { type: "downloading", progress: value } };
 }
 
-function failure(code: string): FactObservation {
-  return { kind: "updateError", platformCode: code };
+function failure(errorCode: string): FactObservation {
+  return { kind: "updateError", errorCode };
 }
 
 function withBuffer(
@@ -111,7 +111,7 @@ const bufferMerge: Scenario = {
         strictEqual(merged.firstObservedAt, first.firstObservedAt);
         ok(Date.parse(merged.lastObservedAt) > Date.parse(first.lastObservedAt));
         deepStrictEqual(
-          facts.map((fact) => fact.state?.type ?? fact.failure?.platformCode),
+          facts.map((fact) => fact.state?.type ?? fact.failure?.errorCode),
           ["downloaded", "downloading", "downloading", "downloaded", "repeat"],
         );
         const mergedError = facts[4];
@@ -169,7 +169,7 @@ const bufferEviction: Scenario = {
         yield* record(command, [failure("terminal"), progress(32)]);
         let facts = yield* readFacts(command);
         strictEqual(facts.length, 32);
-        ok(facts.some((fact) => fact.failure?.platformCode === "terminal"));
+        ok(facts.some((fact) => fact.failure?.errorCode === "terminal"));
         deepStrictEqual(
           facts
             .filter((fact) => fact.state?.type === "downloading")
@@ -188,7 +188,7 @@ const bufferEviction: Scenario = {
         yield* record(command, [failure("terminal-32")]);
         facts = yield* readFacts(command);
         deepStrictEqual(
-          facts.map((fact) => fact.failure?.platformCode),
+          facts.map((fact) => fact.failure?.errorCode),
           Array.from({ length: 32 }, (_, i) => `terminal-${i + 1}`),
         );
         yield* command({ command: "clearBuffer" });
@@ -200,8 +200,8 @@ const bufferEviction: Scenario = {
             state: {
               type: "failed",
               category: "download",
-              code: "unknown",
-              platformCode: "failed",
+              failureMode: "unknown",
+              errorCode: "failed",
             },
           },
           ...Array.from({ length: 29 }, (_, i) => progress(i)),
@@ -249,7 +249,7 @@ const bufferAcknowledgment: Scenario = {
         strictEqual(remaining.length, 3);
         strictEqual(remaining[0]?.occurrenceCount, 2);
         strictEqual(remaining[2]?.occurrenceCount, 1);
-        strictEqual(remaining[2]?.failure?.platformCode, "snapshot");
+        strictEqual(remaining[2]?.failure?.errorCode, "snapshot");
         const raw = yield* context.backend.receivedRawCheckIns();
         ok(!JSON.stringify(raw).includes('"title"'));
         const requests = yield* context.backend.receivedCheckIns();
@@ -305,7 +305,7 @@ const bufferProcessExit: Scenario = {
         deepStrictEqual(recoveredFacts, facts);
         strictEqual(facts.length, 2);
         strictEqual(facts[0]?.state?.type, "downloaded");
-        strictEqual(facts[1]?.failure?.platformCode, "exit-probe");
+        strictEqual(facts[1]?.failure?.errorCode, "exit-probe");
       }),
     ),
 };
@@ -391,7 +391,7 @@ const bufferPendingExit: Scenario = {
         )(result);
         ok(saved.pendingWriteObserved);
         strictEqual(saved.facts.length, 3);
-        strictEqual(saved.facts[2]?.failure?.platformCode, "pending-exit");
+        strictEqual(saved.facts[2]?.failure?.errorCode, "pending-exit");
         deepStrictEqual(saved.recoveredFacts, saved.facts);
       }),
     ),
