@@ -31,7 +31,7 @@ it("retains raw check-in fields that schema decoding would otherwise strip", () 
           occurrenceCount: 1,
           phase: "download",
           failureMode: "unknown",
-          platformCode: "test",
+          errorCode: "test",
           title: "must remain visible to the assertion",
         },
       ],
