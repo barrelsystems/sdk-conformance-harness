@@ -1,6 +1,7 @@
 name: CI
 
 on:
+  workflow_dispatch:
   pull_request:
     branches: [master]
   push:
@@ -52,7 +53,7 @@ jobs:
 
   publish-dist:
     # Publish compiled output so consumers need not build a Git dependency during install.
-    if: github.event_name == 'push'
+    if: github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     needs: verify
     runs-on: ubuntu-latest
     permissions:
@@ -92,9 +93,12 @@ jobs:
           git init -q -b dist
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
+          printf '%s\n' "$GITHUB_SHA" > source-commit.txt
           git add -A
           git commit -q -m "chore: publish dist for ${GITHUB_SHA}"
           git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          git push -f origin dist
+          git push --force-with-lease=refs/heads/dist:$(git ls-remote origin refs/heads/dist | cut -f1) origin dist
+          published=$(git ls-remote origin refs/heads/dist | cut -f1)
+          test "$published" = "$(git rev-parse HEAD)"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
