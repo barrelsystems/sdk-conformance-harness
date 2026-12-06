@@ -104,6 +104,7 @@ const priorityDoesNotForceActions: Scenario = {
             type: "eligible",
             ...(priority ? { priority } : {}),
           };
+
           const signed = yield* context.keypair.sign(updateEligibility);
 
           yield* context.backend.setNextResponse({ protocolVersion: 1, ...signed });
@@ -119,13 +120,17 @@ const priorityDoesNotForceActions: Scenario = {
             downloads: before.downloads,
             applies: before.applies,
           });
+
           yield* command({ command: "prepareAction", stage: "pre-download" });
           const offered = yield* updaterActivity(command);
+
           deepStrictEqual([offered.downloads, offered.applies], [after.downloads, after.applies]);
           yield* command({ command: "prepareAction", stage: "pre-apply" });
           const downloaded = yield* updaterActivity(command);
+
           deepStrictEqual(downloaded.applies, offered.applies);
           const requests = yield* context.backend.receivedPreActionChecks();
+
           deepStrictEqual(requests, []);
         }
       }),

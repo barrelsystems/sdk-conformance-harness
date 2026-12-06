@@ -55,6 +55,7 @@ describe("renderJUnitXml", () => {
 
     expect(xml).not.toContain("<failure");
   });
+
   it.each(["", undefined])("keeps a failed case failed without a diagnostic: %s", (error) => {
     const xml = renderJUnitXml([
       toJUnitCase({ suiteName: "sdk", name: "failure", passed: false, error }),
@@ -75,6 +76,7 @@ describe("renderJUnitXml", () => {
       passed: false,
       error: exit.cause,
     });
+
     expect(testCase.failureMessage).toContain("held action ran");
   });
 });

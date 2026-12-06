@@ -14,11 +14,13 @@ describe("runAllScenarios", () => {
       const finalized: string[] = [];
       const backends = new Set<unknown>();
       const keys = new Set<string>();
+
       const scenarios: Scenario[] = [
         { name: "assertion", tier: 1, run: () => Effect.fail("assertion failed") },
         { name: "defect", tier: 2, run: () => Effect.die(new Error("unexpected defect")) },
         { name: "subsequent pass", tier: 1, run: () => Effect.void },
       ];
+
       const results = yield* runAllScenarios(
         url,
         scenarios.map((scenario) => ({
@@ -28,6 +30,7 @@ describe("runAllScenarios", () => {
               expect(finalized).toHaveLength(backends.size);
               backends.add(context.backend);
               keys.add(context.keypair.publicKeyPem);
+
               yield* scenario.run(context).pipe(
                 Effect.ensuring(
                   Effect.sync(() => {
@@ -44,6 +47,7 @@ describe("runAllScenarios", () => {
         { name: "defect", tier: 2, passed: false },
         { name: "subsequent pass", tier: 1, passed: true },
       ]);
+
       expect(finalized).toEqual(scenarios.map(({ name }) => name));
       expect(backends.size).toBe(3);
       expect(keys.size).toBe(3);
@@ -52,15 +56,18 @@ describe("runAllScenarios", () => {
   it("destroys an adapter even when its scenario assertion fails", () =>
     Effect.gen(function* () {
       const url = yield* startStubTestService();
+
       const scenario: Scenario = {
         name: "adapter cleanup",
         tier: 1,
         run: (context) =>
           Effect.gen(function* () {
             let command: AdapterCommands | undefined;
+
             const failed = yield* Effect.exit(
               withAdapter(context, (createdCommand) => {
                 command = createdCommand;
+
                 return Effect.die("assertion failed");
               }),
             );
@@ -69,10 +76,13 @@ describe("runAllScenarios", () => {
             if (!command) return yield* Effect.die("adapter was not created");
 
             const afterCleanup = yield* Effect.exit(command({ command: "getUpdateState" }));
+
             expect(afterCleanup._tag).toBe("Failure");
           }),
       };
+
       const results = yield* runAllScenarios(url, [scenario]);
+
       expect(results[0]?.passed).toBe(true);
     }).pipe(Effect.scoped, Effect.runPromise));
 

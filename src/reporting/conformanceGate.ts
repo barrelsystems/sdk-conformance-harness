@@ -22,6 +22,7 @@ export function applyRelegations(
   const tier1Names = results.filter((result) => result.tier === 1).map((result) => result.name);
   const relegated = scenariosToRelegate(updatedHistory, tier1Names, trackedRuns);
   const relegatedSet = new Set(relegated);
+
   const effectiveResults = results.map((result) =>
     relegatedSet.has(result.name) ? { ...result, tier: 2 as const } : result,
   );

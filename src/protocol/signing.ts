@@ -24,6 +24,7 @@ export function generateTestKeypair(): Effect.Effect<TestKeypair> {
       "sign",
       "verify",
     ])) as CryptoKeyPair;
+
     const publicDer = await webcrypto.subtle.exportKey("spki", publicKey);
     const publicBase64 = Buffer.from(publicDer).toString("base64");
     const publicKeyPem = `-----BEGIN PUBLIC KEY-----\n${publicBase64}\n-----END PUBLIC KEY-----\n`;

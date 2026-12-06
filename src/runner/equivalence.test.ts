@@ -11,6 +11,7 @@ describe("jitterFractionEquivalence", () => {
     Effect.gen(function* () {
       const electronUrl = yield* startStubTestService({ sdkName: "electron" });
       const tauriUrl = yield* startStubTestService({ sdkName: "tauri" });
+
       const result = yield* runEquivalenceCheck(
         new Map([
           ["electron", electronUrl],
@@ -28,11 +29,14 @@ describe("jitterFractionEquivalence", () => {
     Effect.gen(function* () {
       const brokenJitterFraction = (installationId: string) =>
         referenceJitterFraction(installationId) + 0.01;
+
       const electronUrl = yield* startStubTestService({ sdkName: "electron" });
+
       const tauriUrl = yield* startStubTestService({
         sdkName: "tauri",
         computeJitterFraction: brokenJitterFraction,
       });
+
       const result = yield* runEquivalenceCheck(
         new Map([
           ["electron", electronUrl],
@@ -43,6 +47,7 @@ describe("jitterFractionEquivalence", () => {
 
       expect(result.passed).toBe(false);
     }).pipe(Effect.scoped, Effect.runPromise));
+
   it.each([
     new Map([["only", "http://localhost:1"]]),
     new Map([
@@ -53,6 +58,7 @@ describe("jitterFractionEquivalence", () => {
     const result = await Effect.runPromise(
       runEquivalenceCheck(services, jitterFractionEquivalence),
     );
+
     expect(result.passed).toBe(false);
   });
 
@@ -60,6 +66,7 @@ describe("jitterFractionEquivalence", () => {
     Effect.gen(function* () {
       const first = yield* startStubTestService();
       const second = yield* startStubTestService();
+
       const result = yield* runEquivalenceCheck(
         new Map([
           ["first", first],
@@ -67,6 +74,7 @@ describe("jitterFractionEquivalence", () => {
         ]),
         jitterFractionEquivalence,
       );
+
       expect(result.passed).toBe(false);
       expect(inspect(result.error)).toContain("repeats SDK implementation");
     }).pipe(Effect.scoped, Effect.runPromise));

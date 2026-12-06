@@ -16,6 +16,7 @@ export const happyPathCheckIn: Scenario = {
           issuedAt: new Date().toISOString(),
           environment: "conformance-harness",
         });
+
         yield* backend.setNextResponse({
           protocolVersion: 1,
           updateEligibility: signed.updateEligibility,

@@ -40,6 +40,7 @@ export function runEquivalenceCheck(
     for (const [name, baseUrl] of testServiceBaseUrls) {
       const service = yield* connectToTestService(baseUrl);
       const capabilities = yield* service.testService.capabilities();
+
       if (sdkNames.has(capabilities.sdkName)) {
         return yield* Effect.fail(
           new Error(`equivalence repeats SDK implementation: ${capabilities.sdkName}`),

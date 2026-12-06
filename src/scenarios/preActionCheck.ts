@@ -6,6 +6,7 @@ import { waitForIdle } from "../fixtures/runtimeAssertions.js";
 import { invalidUpdateEligibilityResponses, updateEligibilityCases } from "./updateEligibility.js";
 
 const stages = ["pre-download", "pre-apply"] as const;
+
 type Stage = (typeof stages)[number];
 
 function assertAction(command: AdapterCommands, options: { stage: Stage; proceeds: boolean }) {
@@ -16,6 +17,7 @@ function assertAction(command: AdapterCommands, options: { stage: Stage; proceed
     yield* command({ command: "runAction", stage: options.stage }).pipe(
       Effect.timeout("15 seconds"),
     );
+
     const after = yield* updaterActivity(command);
     const field = options.stage === "pre-download" ? "downloads" : "applies";
 
@@ -26,9 +28,11 @@ function assertAction(command: AdapterCommands, options: { stage: Stage; proceed
 function assertRequest(context: ScenarioContext, stage: Stage, before: number) {
   return Effect.gen(function* () {
     const requests = yield* context.backend.receivedPreActionChecks();
+
     strictEqual(requests.length, before + 1);
     strictEqual(requests.at(-1)?.stage, stage);
     const checkIns = yield* context.backend.receivedCheckIns();
+
     strictEqual(requests.at(-1)?.installationId, checkIns.at(-1)?.installationId);
   });
 }
@@ -44,6 +48,7 @@ const preActionCheckRoundTrip: Scenario = {
           issuedAt: "2026-01-01T00:00:00.000Z",
           environment: "cached",
         };
+
         const signedCache = yield* context.keypair.sign(cached);
 
         yield* context.backend.setNextResponse({ protocolVersion: 1, ...signedCache });
@@ -52,6 +57,7 @@ const preActionCheckRoundTrip: Scenario = {
         for (const stage of stages) {
           for (const updateEligibility of updateEligibilityCases) {
             const signed = yield* context.keypair.sign(updateEligibility);
+
             yield* context.backend.setNextPreActionCheckResponse({ protocolVersion: 1, ...signed });
             yield* context.backend.setNextResponse({ protocolVersion: 1, ...signed });
             const before = (yield* context.backend.receivedPreActionChecks()).length;
@@ -72,12 +78,15 @@ const preActionCheckFailureFailsOpen: Scenario = {
     withAdapter(context, (command) =>
       Effect.gen(function* () {
         const invalid = yield* invalidUpdateEligibilityResponses(context.keypair);
+
         const cached = {
           type: "held" as const,
           issuedAt: "2026-01-01T00:00:00.000Z",
           environment: "cached",
         };
+
         const signed = yield* context.keypair.sign(cached);
+
         yield* context.backend.setNextResponse({ protocolVersion: 1, ...signed });
         yield* command({ command: "checkNow" });
 
@@ -85,6 +94,7 @@ const preActionCheckFailureFailsOpen: Scenario = {
           for (const response of invalid) {
             yield* context.backend.setNextPreActionCheckResponse(response);
             const before = (yield* context.backend.receivedPreActionChecks()).length;
+
             yield* assertAction(command, { stage, proceeds: true });
             yield* assertRequest(context, stage, before);
             deepStrictEqual(yield* command({ command: "getUpdateEligibility" }), cached);
@@ -92,6 +102,7 @@ const preActionCheckFailureFailsOpen: Scenario = {
 
           yield* context.backend.setNextPreActionCheckFailure({ shouldFail: true });
           const before = (yield* context.backend.receivedPreActionChecks()).length;
+
           yield* assertAction(command, { stage, proceeds: true });
           yield* assertRequest(context, stage, before);
           deepStrictEqual(yield* command({ command: "getUpdateEligibility" }), cached);
@@ -128,12 +139,14 @@ const preActionCheckWaitsForResponse: Scenario = {
           issuedAt: "2026-01-01T00:00:00.000Z",
           environment: "test",
         });
+
         yield* context.backend.setNextPreActionCheckResponse({ protocolVersion: 1, ...signed });
         yield* context.backend.setNextPreActionCheckDelay("300 millis");
 
         for (const stage of stages) {
           yield* command({ command: "prepareAction", stage });
           const before = yield* updaterActivity(command);
+
           yield* Effect.all(
             [
               command({ command: "runAction", stage }),
@@ -144,8 +157,10 @@ const preActionCheckWaitsForResponse: Scenario = {
             ],
             { concurrency: "unbounded" },
           );
+
           const after = yield* updaterActivity(command);
           const field = stage === "pre-download" ? "downloads" : "applies";
+
           deepStrictEqual(after, { ...before, [field]: before[field] + 1 });
         }
       }),
@@ -185,12 +200,15 @@ export const applyingStateSync: Scenario = {
             issuedAt: new Date().toISOString(),
             environment: "test",
           });
+
           yield* context.backend.setNextResponse({ protocolVersion: 1, ...signed });
+
           const allowed = yield* context.keypair.sign({
             type: "unrestricted",
             issuedAt: new Date().toISOString(),
             environment: "test",
           });
+
           yield* context.backend.setNextPreActionCheckResponse({ protocolVersion: 1, ...allowed });
           yield* command({ command: "checkNow" });
           yield* command({ command: "prepareAction", stage: "pre-apply" });
@@ -198,11 +216,15 @@ export const applyingStateSync: Scenario = {
 
           yield* context.backend.setNextCheckInDelay("800 millis");
           const count = (yield* context.backend.receivedCheckIns()).length;
+
           yield* command({ command: "triggerLifecycle", event: "foreground" });
+
           for (let attempt = 0; attempt < 200; attempt++) {
             if ((yield* context.backend.receivedCheckIns()).length > count) break;
+
             yield* Effect.sleep("20 millis");
           }
+
           strictEqual((yield* context.backend.receivedCheckIns()).length, count + 1);
           const before = yield* updaterActivity(command);
 
@@ -218,6 +240,7 @@ export const applyingStateSync: Scenario = {
           );
 
           strictEqual((yield* updaterActivity(command)).applies, before.applies + 1);
+
           ok(
             (yield* context.backend.receivedCheckIns()).some(
               (request) => request.lifecycleState.type === "applying",

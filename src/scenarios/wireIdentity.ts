@@ -13,16 +13,21 @@ export const wireIdentity: Scenario = {
         issuedAt: new Date().toISOString(),
         environment: "test",
       });
+
       yield* context.backend.setNextResponse({ protocolVersion: 1, ...signed });
+
       yield* withAdapter(context, (command) =>
         Effect.gen(function* () {
           for (let tick = 0; tick < 3; tick++) yield* command({ command: "checkNow" });
+
           const requests = yield* context.backend.receivedCheckIns();
+
           ok(requests.length >= 3);
           strictEqual(new Set(requests.map(({ eventId }) => eventId)).size, requests.length);
           strictEqual(new Set(requests.map(({ installationId }) => installationId)).size, 1);
           ok(requests.every(({ checkedInAt }) => Number.isFinite(Date.parse(checkedInAt))));
           const headers = yield* context.backend.receivedCheckInAuthorization();
+
           strictEqual(headers.length, requests.length);
           ok(headers.every((value) => value === "Bearer test-service"));
         }),

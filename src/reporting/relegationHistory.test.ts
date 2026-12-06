@@ -39,8 +39,10 @@ describe("readHistory", () => {
     { scenarios: { a: { outcomes: [true, "false"] } } },
   ])("rejects invalid nested history: %j", (value) => {
     const path = join(dir, "invalid-shape.json");
+
     writeFileSync(path, JSON.stringify(value));
     const history = readHistory(path);
+
     expect(history).toEqual({ scenarios: {} });
     expect(() => recordOutcomes(history, [{ name: "a", passed: true }], 5)).not.toThrow();
   });
@@ -73,6 +75,7 @@ describe("recordOutcomes", () => {
     const history: RunHistory = {
       scenarios: { a: { outcomes: [true] }, b: { outcomes: [false] } },
     };
+
     const next = recordOutcomes(history, [{ name: "a", passed: true }], 5);
 
     expect(next.scenarios["b"]).toBeUndefined();

@@ -17,6 +17,7 @@ export const CreateAdapterRequest = Schema.Struct({
   /** Reported verbatim on check-in; omission uses the SDK default. */
   channel: Schema.optionalKey(Schema.String),
 });
+
 export type CreateAdapterRequest = typeof CreateAdapterRequest.Type;
 
 export const CreateAdapterResponse = Schema.Struct({ id: Schema.String });
@@ -25,6 +26,7 @@ export const FactObservation = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("lifecycleState"), state: UpdateState }),
   Schema.Struct({ kind: Schema.Literal("updateError"), errorCode: Schema.String }),
 ]);
+
 export type FactObservation = typeof FactObservation.Type;
 
 export const AdapterCommand = Schema.Union([
@@ -68,6 +70,7 @@ export const AdapterCommand = Schema.Union([
     stage: Schema.Literals(["pre-download", "pre-apply"]),
   }),
 ]);
+
 export type AdapterCommand = typeof AdapterCommand.Type;
 
 /** Counts calls at the native updater boundary, including host-controlled actions. */
@@ -76,6 +79,7 @@ export const UpdaterActivity = Schema.Struct({
   downloads: Schema.Number,
   applies: Schema.Number,
 });
+
 export type UpdaterActivity = typeof UpdaterActivity.Type;
 
 /** Deliberately `Schema.Unknown`: each command's own result shape is
