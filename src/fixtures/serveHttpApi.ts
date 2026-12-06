@@ -13,6 +13,7 @@ export function serveHttpApiOnEphemeralPort<R>(
 ) {
   return Effect.gen(function* () {
     const portDeferred = yield* Deferred.make<number>();
+
     const portSignalLayer = Layer.effectDiscard(
       Effect.gen(function* () {
         const server = yield* HttpServer.HttpServer;
@@ -21,6 +22,7 @@ export function serveHttpApiOnEphemeralPort<R>(
         yield* Deferred.succeed(portDeferred, port);
       }),
     );
+
     const apiLayer = Layer.merge(routerLayer, portSignalLayer).pipe(
       Layer.provide(NodeHttpServer.layer(createServer, { port: 0 })),
     );

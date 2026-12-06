@@ -5,11 +5,13 @@ import { startMockBackend } from "./mockBackend.js";
 it("retains raw check-in fields that schema decoding would otherwise strip", () =>
   Effect.gen(function* () {
     const backend = yield* startMockBackend();
+
     yield* backend.setNextResponse({
       protocolVersion: 1,
       updateEligibility: "{}",
       signature: "test",
     });
+
     const request = {
       protocolVersion: 1,
       installationId: "00000000-0000-4000-8000-000000000001",
@@ -36,6 +38,7 @@ it("retains raw check-in fields that schema decoding would otherwise strip", () 
         },
       ],
     };
+
     const response = yield* Effect.promise(() =>
       fetch(`${backend.baseUrl}/check-in`, {
         method: "POST",
@@ -43,6 +46,7 @@ it("retains raw check-in fields that schema decoding would otherwise strip", () 
         body: JSON.stringify(request),
       }),
     );
+
     expect(response.status).toBe(200);
     expect(yield* backend.receivedRawCheckIns()).toEqual([request]);
     expect((yield* backend.receivedCheckIns())[0]?.bufferedFacts?.[0]).not.toHaveProperty("title");

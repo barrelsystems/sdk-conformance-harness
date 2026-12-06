@@ -23,13 +23,16 @@ it.each(["disconnect", "http-error", "unreachable"] as const)(
   (fault) =>
     Effect.gen(function* () {
       const backend = yield* startMockBackend();
+
       const body = {
         protocolVersion: 1 as const,
         updateEligibility: "signed update-eligibility bytes",
         signature: "signature",
       };
+
       yield* backend.setNextResponse(body);
       const proxy = yield* startCheckInFaultProxy(backend.baseUrl);
+
       function post() {
         return fetch(`${proxy.baseUrl}/check-in`, {
           method: "POST",
@@ -39,8 +42,10 @@ it.each(["disconnect", "http-error", "unreachable"] as const)(
       }
 
       yield* proxy.setFault(fault);
+
       if (fault === "http-error") {
         const response = yield* Effect.promise(post);
+
         expect(response.status).toBe(503);
         expect(yield* Effect.promise(() => response.json())).toEqual(body);
       } else {
@@ -48,10 +53,37 @@ it.each(["disconnect", "http-error", "unreachable"] as const)(
       }
 
       const attempts = yield* proxy.attempts();
+
       yield* proxy.setFault("none");
       const response = yield* Effect.promise(post);
+
       expect(response.status).toBe(200);
       expect(yield* Effect.promise(() => response.json())).toEqual(body);
       expect(yield* proxy.attempts()).toBe(attempts + 1);
     }).pipe(Effect.scoped, Effect.runPromise),
 );
+
+it("rejects a request path that would change the trusted upstream origin", () =>
+  Effect.gen(function* () {
+    const backend = yield* startMockBackend();
+    const other = yield* startMockBackend();
+
+    yield* other.setNextResponse({
+      protocolVersion: 1,
+      updateEligibility: "test",
+      signature: "test",
+    });
+
+    const proxy = yield* startCheckInFaultProxy(backend.baseUrl);
+    const hostilePath = `//${new URL(other.baseUrl).host}/check-in`;
+
+    const response = yield* Effect.promise(() =>
+      fetch(`${proxy.baseUrl}${hostilePath}`, {
+        method: "POST",
+        headers: { authorization: "Bearer test", "content-type": "application/json" },
+        body: JSON.stringify(payload),
+      }),
+    );
+
+    expect(response.status).toBe(400);
+  }).pipe(Effect.scoped, Effect.runPromise));

@@ -16,6 +16,7 @@ const StoredFact = Schema.Struct({
   lastObservedAt: Schema.String,
   occurrenceCount: Schema.Number,
 });
+
 type StoredFact = typeof StoredFact.Type;
 
 function readFacts(command: AdapterCommands) {
@@ -54,7 +55,9 @@ function withBuffer(
       issuedAt: new Date().toISOString(),
       environment: "test",
     });
+
     yield* context.backend.setNextResponse({ protocolVersion: 1, ...signed });
+
     yield* withAdapter(context, (command) =>
       Effect.gen(function* () {
         yield* command({ command: "checkNow" });
@@ -68,11 +71,13 @@ function withBuffer(
 function assertPersisted(command: AdapterCommands) {
   return Effect.gen(function* () {
     const memory = yield* command({ command: "getBufferedFacts" });
+
     const disk = yield* command({ command: "getPersistedBuffer" }).pipe(
       Effect.flatMap(
         Schema.decodeUnknownEffect(Schema.Struct({ facts: Schema.Array(Schema.Unknown) })),
       ),
     );
+
     deepStrictEqual(disk.facts, memory);
     ok(!JSON.stringify(disk).includes('"title"'));
   });
@@ -86,10 +91,12 @@ const bufferMerge: Scenario = {
       Effect.gen(function* () {
         yield* record(command, [state("downloaded")]);
         const first = (yield* readFacts(command))[0];
+
         ok(first);
 
         // Cross the coarsest SDK timestamp resolution: one second.
         yield* Effect.sleep("1100 millis");
+
         yield* record(command, [
           state("downloaded"),
           progress(10),
@@ -98,31 +105,40 @@ const bufferMerge: Scenario = {
           failure("repeat"),
           failure("repeat"),
         ]);
+
         const firstError = (yield* readFacts(command))[4];
+
         ok(firstError);
 
         yield* Effect.sleep("1100 millis");
         yield* record(command, [failure("repeat")]);
         const facts = yield* readFacts(command);
+
         strictEqual(facts.length, 5);
         const merged = facts[0];
+
         ok(merged);
         strictEqual(merged.occurrenceCount, 2);
         strictEqual(merged.firstObservedAt, first.firstObservedAt);
         ok(Date.parse(merged.lastObservedAt) > Date.parse(first.lastObservedAt));
+
         deepStrictEqual(
           facts.map((fact) => fact.state?.type ?? fact.failure?.errorCode),
           ["downloaded", "downloading", "downloading", "downloaded", "repeat"],
         );
+
         const mergedError = facts[4];
+
         ok(mergedError);
         strictEqual(mergedError.occurrenceCount, 3);
         strictEqual(mergedError.firstObservedAt, firstError.firstObservedAt);
         ok(Date.parse(mergedError.lastObservedAt) > Date.parse(firstError.lastObservedAt));
+
         yield* record(command, [
           { kind: "lifecycleState", state: { type: "available", releaseNotes: "first notes" } },
           { kind: "lifecycleState", state: { type: "available", releaseNotes: "second notes" } },
         ]);
+
         strictEqual((yield* readFacts(command)).length, 7);
         yield* assertPersisted(command);
         yield* command({ command: "clearBuffer" });
@@ -133,6 +149,7 @@ const bufferMerge: Scenario = {
           const buffered = (yield* readFacts(command)).some(
             (fact) => fact.state?.type === "available",
           );
+
           // An immediate check-in can acknowledge and clear the fact before inspection.
           const reported = (yield* context.backend.receivedCheckIns()).some((checkIn) =>
             checkIn.bufferedFacts?.some(
@@ -166,32 +183,41 @@ const bufferEviction: Scenario = {
           command,
           Array.from({ length: 32 }, (_, i) => progress(i)),
         );
+
         yield* record(command, [failure("terminal"), progress(32)]);
         let facts = yield* readFacts(command);
+
         strictEqual(facts.length, 32);
         ok(facts.some((fact) => fact.failure?.errorCode === "terminal"));
+
         deepStrictEqual(
           facts
             .filter((fact) => fact.state?.type === "downloading")
             .map((fact) => (fact.state?.type === "downloading" ? fact.state.progress : null)),
           Array.from({ length: 31 }, (_, i) => i + 2),
         );
+
         yield* command({ command: "clearBuffer" });
+
         yield* record(
           command,
           Array.from({ length: 32 }, (_, i) => failure(`terminal-${i}`)),
         );
+
         yield* record(command, [progress(90)]);
         facts = yield* readFacts(command);
         strictEqual(facts.length, 32);
         ok(facts.every((fact) => fact.kind === "updateError"));
         yield* record(command, [failure("terminal-32")]);
         facts = yield* readFacts(command);
+
         deepStrictEqual(
           facts.map((fact) => fact.failure?.errorCode),
           Array.from({ length: 32 }, (_, i) => `terminal-${i + 1}`),
         );
+
         yield* command({ command: "clearBuffer" });
+
         yield* record(command, [
           state("downloaded"),
           state("update-cancelled"),
@@ -206,12 +232,15 @@ const bufferEviction: Scenario = {
           },
           ...Array.from({ length: 29 }, (_, i) => progress(i)),
         ]);
+
         yield* record(command, [progress(90)]);
         facts = yield* readFacts(command);
+
         deepStrictEqual(
           facts.slice(0, 3).map((fact) => fact.state?.type),
           ["downloaded", "update-cancelled", "failed"],
         );
+
         strictEqual(facts.length, 32);
         yield* assertPersisted(command);
       }),
@@ -230,12 +259,14 @@ const bufferAcknowledgment: Scenario = {
         strictEqual((yield* readFacts(command)).length, 1);
         yield* context.backend.setNextCheckInFailure({ shouldFail: false });
         yield* context.backend.setNextCheckInDelay("400 millis");
+
         yield* Effect.all(
           [
             command({ command: "checkNow" }),
             Effect.gen(function* () {
               yield* Effect.sleep("100 millis");
               strictEqual((yield* readFacts(command)).length, 1);
+
               yield* record(command, [
                 failure("snapshot"),
                 state("downloaded"),
@@ -245,15 +276,19 @@ const bufferAcknowledgment: Scenario = {
           ],
           { concurrency: "unbounded" },
         );
+
         const remaining = yield* readFacts(command);
+
         strictEqual(remaining.length, 3);
         strictEqual(remaining[0]?.occurrenceCount, 2);
         strictEqual(remaining[2]?.occurrenceCount, 1);
         strictEqual(remaining[2]?.failure?.errorCode, "snapshot");
         const raw = yield* context.backend.receivedRawCheckIns();
+
         ok(!JSON.stringify(raw).includes('"title"'));
         const requests = yield* context.backend.receivedCheckIns();
         const sent = requests.at(-1)?.bufferedFacts;
+
         strictEqual(sent?.length, 1);
         strictEqual(sent?.[0]?.occurrenceCount, 1);
         yield* assertPersisted(command);
@@ -276,7 +311,9 @@ const bufferConcurrentWrites: Scenario = {
           Array.from({ length: 64 }, () => failure("concurrent")),
           { concurrent: true },
         );
+
         const facts = yield* readFacts(command);
+
         strictEqual(facts.length, 1);
         strictEqual(facts[0]?.occurrenceCount, 64);
         yield* assertPersisted(command);
@@ -295,13 +332,16 @@ const bufferProcessExit: Scenario = {
           mode: "settled",
           facts: [state("downloaded"), failure("exit-probe")],
         }).pipe(Effect.timeout("20 seconds"));
+
         ok(!JSON.stringify(result).includes('"title"'));
+
         const { facts, recoveredFacts } = yield* Schema.decodeUnknownEffect(
           Schema.Struct({
             facts: Schema.Array(StoredFact),
             recoveredFacts: Schema.Array(StoredFact),
           }),
         )(result);
+
         deepStrictEqual(recoveredFacts, facts);
         strictEqual(facts.length, 2);
         strictEqual(facts[0]?.state?.type, "downloaded");
@@ -326,6 +366,7 @@ const bufferBlockedWrites: Scenario = {
               Schema.decodeUnknownEffect(Schema.Struct({ blockedWrite: Schema.Boolean })),
             ),
           );
+
           if (status.blockedWrite) {
             blocked = true;
             break;
@@ -335,9 +376,11 @@ const bufferBlockedWrites: Scenario = {
         }
 
         ok(blocked, "the native disk writer must actually be waiting");
+
         yield* record(command, [state("downloaded"), failure("latest")]).pipe(
           Effect.timeout("2 seconds"),
         );
+
         strictEqual((yield* readFacts(command).pipe(Effect.timeout("2 seconds"))).length, 3);
         yield* command({ command: "setBufferPersistence", mode: "normal" });
         yield* assertPersisted(command);
@@ -381,7 +424,9 @@ const bufferPendingExit: Scenario = {
           mode: "pending",
           facts: [state("idle"), state("downloaded"), failure("pending-exit")],
         }).pipe(Effect.timeout("20 seconds"));
+
         ok(!JSON.stringify(result).includes('"title"'));
+
         const saved = yield* Schema.decodeUnknownEffect(
           Schema.Struct({
             facts: Schema.Array(StoredFact),
@@ -389,6 +434,7 @@ const bufferPendingExit: Scenario = {
             pendingWriteObserved: Schema.Boolean,
           }),
         )(result);
+
         ok(saved.pendingWriteObserved);
         strictEqual(saved.facts.length, 3);
         strictEqual(saved.facts[2]?.failure?.errorCode, "pending-exit");

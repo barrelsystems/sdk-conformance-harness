@@ -46,6 +46,7 @@ function verifyUpdateEligibilitySignature(adapter: AdapterInstance, body: CheckI
         ["verify"],
       ),
     );
+
     const verified = yield* Effect.promise(() =>
       webcrypto.subtle.verify(
         "Ed25519",
@@ -78,6 +79,7 @@ const checkNow = Effect.fn("stubTestService.checkNow")(function* (adapter: Adapt
 
   yield* Effect.gen(function* () {
     const client = yield* HttpClient.HttpClient;
+
     const response = yield* client.execute(
       HttpClientRequest.post(`${adapter.checkInBaseUrl}/check-in`).pipe(
         HttpClientRequest.setHeader("authorization", `Bearer ${adapter.credential}`),
@@ -99,9 +101,12 @@ const checkNow = Effect.fn("stubTestService.checkNow")(function* (adapter: Adapt
         }),
       ),
     );
+
     const body = (yield* response.json) as CheckInResponse;
+
     if (["idle", "failed", "update-cancelled"].includes(adapter.state.type))
       adapter.activity.checks++;
+
     adapter.updateEligibility = yield* verifyUpdateEligibilitySignature(adapter, body);
   }).pipe(
     // Fail-open: any failure here (network, decode, bad signature) leaves
@@ -118,6 +123,7 @@ const preActionCheck = Effect.fn("stubTestService.preActionCheck")(function* (
   stage: "pre-download" | "pre-apply",
 ) {
   const client = yield* HttpClient.HttpClient;
+
   const response = yield* client.execute(
     HttpClientRequest.post(`${adapter.checkInBaseUrl}/pre-action-check`).pipe(
       HttpClientRequest.setHeader("authorization", `Bearer ${adapter.credential}`),
@@ -128,10 +134,12 @@ const preActionCheck = Effect.fn("stubTestService.preActionCheck")(function* (
       }),
     ),
   );
+
   const body = (yield* response.json) as CheckInResponse;
   const updateEligibility = yield* verifyUpdateEligibilitySignature(adapter, body);
 
   adapter.updateEligibility = updateEligibility;
+
   return updateEligibility.type;
 });
 
@@ -193,15 +201,18 @@ export function startStubTestService({
 
             if (payload.command === "checkNow") {
               yield* checkNow(adapter).pipe(Effect.orDie);
+
               return { result: null };
             }
 
             if (payload.command === "getUpdaterActivity")
               return { result: { ...adapter.activity } };
+
             if (payload.command === "prepareAction") {
               adapter.state = {
                 type: payload.stage === "pre-download" ? "available" : "downloaded",
               };
+
               return { result: null };
             }
 
@@ -248,6 +259,7 @@ export function startStubTestService({
       Layer.provide(GroupLayer),
       HttpRouter.serve,
     );
+
     const port = yield* serveHttpApiOnEphemeralPort(routerLayer);
 
     return `http://localhost:${port}`;

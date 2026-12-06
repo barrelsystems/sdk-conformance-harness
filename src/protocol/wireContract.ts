@@ -5,6 +5,7 @@ const Uuid = Schema.String.check(
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value),
   ),
 );
+
 const Timestamp = Schema.String.check(
   Schema.makeFilter(
     (value: string) => /^\d{4}-\d{2}-\d{2}T/.test(value) && Number.isFinite(Date.parse(value)),
@@ -35,6 +36,7 @@ export const UpdateState = Schema.Union([
     errorCode: Schema.NullOr(Schema.String),
   }),
 ]);
+
 export type UpdateState = typeof UpdateState.Type;
 
 export const BufferedFact = Schema.Union([
@@ -67,6 +69,7 @@ export const BufferedFact = Schema.Union([
     errorCode: Schema.NullOr(Schema.String),
   }),
 ]);
+
 export type BufferedFact = typeof BufferedFact.Type;
 
 export const UpdateEligibility = Schema.Union([
@@ -89,6 +92,7 @@ export const UpdateEligibility = Schema.Union([
     priority: Schema.optionalKey(Schema.Literals(["normal", "high"])),
   }),
 ]);
+
 export type UpdateEligibility = typeof UpdateEligibility.Type;
 
 export const CheckInRequest = Schema.Struct({
@@ -108,6 +112,7 @@ export const CheckInRequest = Schema.Struct({
   checkInIntervalMs: Schema.optionalKey(Schema.Number),
   bufferedFacts: Schema.optionalKey(Schema.Array(BufferedFact)),
 });
+
 export type CheckInRequest = typeof CheckInRequest.Type;
 
 export const CheckInResponse = Schema.Struct({
@@ -115,6 +120,7 @@ export const CheckInResponse = Schema.Struct({
   updateEligibility: Schema.String,
   signature: Schema.String,
 });
+
 export type CheckInResponse = typeof CheckInResponse.Type;
 
 export const PreActionCheckRequest = Schema.Struct({
@@ -122,4 +128,5 @@ export const PreActionCheckRequest = Schema.Struct({
   installationId: Uuid,
   stage: Schema.Literals(["pre-download", "pre-apply"]),
 });
+
 export type PreActionCheckRequest = typeof PreActionCheckRequest.Type;

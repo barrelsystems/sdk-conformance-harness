@@ -81,6 +81,7 @@ export function startMockBackend() {
       const delay = yield* Ref.get(preActionDelay);
 
       if (delay !== null) yield* Effect.sleep(delay);
+
       if (yield* Ref.get(preActionFailure)) {
         return yield* Effect.die(new Error("mock backend: injected pre-action-check failure"));
       }
@@ -101,6 +102,7 @@ export function startMockBackend() {
           Effect.gen(function* () {
             yield* Ref.update(authorization, (log) => [...log, headers.authorization]);
             yield* Ref.update(rawReceived, (log) => [...log, payload]);
+
             return yield* respond(
               yield* Schema.decodeUnknownEffect(CheckInRequestSchema)(payload).pipe(Effect.orDie),
             );
@@ -113,6 +115,7 @@ export function startMockBackend() {
       Layer.provide(GroupLayer),
       HttpRouter.serve,
     );
+
     const port = yield* serveHttpApiOnEphemeralPort(routerLayer);
 
     return {
@@ -124,6 +127,7 @@ export function startMockBackend() {
       blockCheckInResponses: () =>
         Effect.gen(function* () {
           const gate = yield* Deferred.make<void>();
+
           yield* Ref.set(checkInGate, gate);
 
           return Effect.gen(function* () {

@@ -14,6 +14,7 @@ export function waitForCheckIns(context: ScenarioContext, count: number) {
   return Effect.gen(function* () {
     for (let attempt = 0; attempt < 200; attempt++) {
       const received = yield* context.backend.receivedCheckIns();
+
       if (received.length >= count) return received;
 
       yield* Effect.sleep("20 millis");
@@ -33,8 +34,10 @@ export function waitForIdle(command: Command) {
   return Effect.gen(function* () {
     for (let attempt = 0; attempt < 200; attempt++) {
       if (!(yield* readState(command)).inFlight) return;
+
       yield* Effect.sleep("20 millis");
     }
+
     return yield* Effect.die(new Error("cadence did not become idle"));
   });
 }

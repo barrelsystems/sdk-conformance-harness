@@ -15,6 +15,7 @@ import { jitterFractionEquivalence } from "./scenarios/jitterFractionEquivalence
 
 function parseHistoryRuns(value: string): number {
   const runs = Number(value);
+
   if (!/^\d+$/.test(value) || !Number.isSafeInteger(runs) || runs < 1) {
     throw new InvalidArgumentError("history runs must be a positive integer");
   }
@@ -34,9 +35,11 @@ function runConformance(
     const testService = yield* connectToTestService(testServiceBaseUrl).pipe(
       Effect.provide(FetchHttpClient.layer),
     );
+
     const capabilities = yield* testService.testService
       .capabilities()
       .pipe(Effect.provide(FetchHttpClient.layer));
+
     const scenarios = scenariosFor(capabilities);
     const suiteName = `${capabilities.sdkName}@${capabilities.sdkVersion}`;
 
@@ -103,10 +106,12 @@ function runEquivalence(namedUrlArgs: ReadonlyArray<string>, options: { readonly
       const result = yield* runEquivalenceCheck(testServiceBaseUrls, check);
 
       console.log(`${result.passed ? "PASS" : "FAIL"} ${result.name}`);
+
       if (!result.passed) {
         console.error(result.error);
         process.exitCode = 1;
       }
+
       junitCases.push(
         toJUnitCase({
           suiteName: "equivalence",

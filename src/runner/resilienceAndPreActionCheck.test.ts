@@ -15,9 +15,11 @@ describe("resilience and pre-action-check scenarios against the real stub test s
   it("passes the deterministic resilience scenarios (excludes the slow bounded-timeout one)", () =>
     Effect.gen(function* () {
       const testServiceBaseUrl = yield* startStubTestService();
+
       const deterministic = resilienceScenarios.filter(
         (scenario) => scenario !== boundedCheckInTimeoutFailsOpen,
       );
+
       const results = yield* runAllScenarios(testServiceBaseUrl, deterministic);
 
       expect(results).toEqual([
@@ -29,11 +31,13 @@ describe("resilience and pre-action-check scenarios against the real stub test s
   it("checks eligibility and guarded actions through real HTTP", () =>
     Effect.gen(function* () {
       const testServiceBaseUrl = yield* startStubTestService();
+
       // Real SDK conformance owns the slow deadline checks; this fixture only validates plumbing.
       const scenarios = [
         ...updateEligibilityScenarios,
         ...preActionCheckScenarios.filter(({ tier }) => tier === 1),
       ];
+
       const results = yield* runAllScenarios(testServiceBaseUrl, scenarios);
 
       expect(results).toEqual(scenarios.map(({ name, tier }) => ({ name, tier, passed: true })));
