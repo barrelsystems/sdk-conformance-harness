@@ -26,8 +26,6 @@ it.each(["disconnect", "http-error", "unreachable"] as const)(
 
       const body = {
         protocolVersion: 1 as const,
-        updateEligibility: "signed update-eligibility bytes",
-        signature: "signature",
       };
 
       yield* backend.setNextResponse(body);
@@ -70,8 +68,6 @@ it("rejects a request path that would change the trusted upstream origin", () =>
 
     yield* other.setNextResponse({
       protocolVersion: 1,
-      updateEligibility: "test",
-      signature: "test",
     });
 
     const proxy = yield* startCheckInFaultProxy(backend.baseUrl);

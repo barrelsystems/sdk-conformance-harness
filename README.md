@@ -26,7 +26,7 @@ node dist/cli.js equivalence electron=http://127.0.0.1:3000 tauri=http://127.0.0
 
 ## Scope
 
-Scenarios cover reporting, verified eligibility handling, fail-open recovery,
+Scenarios cover reporting, native update actions, transport recovery,
 persistence, scheduling, and guarded updater actions. Native SDK tests own
 platform event/error mappings. Passing this harness does not establish packaged
 installation/relaunch behavior or coverage on operating systems that were not run.

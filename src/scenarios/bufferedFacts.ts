@@ -1,3 +1,4 @@
+import { waitForIdle } from "../fixtures/runtimeAssertions.js";
 import { deepStrictEqual, ok, strictEqual } from "node:assert/strict";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -50,13 +51,7 @@ function withBuffer(
   run: (command: AdapterCommands) => Effect.Effect<void, unknown>,
 ) {
   return Effect.gen(function* () {
-    const signed = yield* context.keypair.sign({
-      type: "held",
-      issuedAt: new Date().toISOString(),
-      environment: "test",
-    });
-
-    yield* context.backend.setNextResponse({ protocolVersion: 1, ...signed });
+    yield* context.backend.setNextResponse({ protocolVersion: 1 });
 
     yield* withAdapter(context, (command) =>
       Effect.gen(function* () {
@@ -253,6 +248,9 @@ const bufferAcknowledgment: Scenario = {
   run: (context) =>
     withBuffer(context, (command) =>
       Effect.gen(function* () {
+        yield* command({ command: "prepareAction", stage: "pre-download" });
+        yield* waitForIdle(command);
+        yield* command({ command: "clearBuffer" });
         yield* record(command, [failure("snapshot")]);
         yield* context.backend.setNextCheckInFailure({ shouldFail: true });
         yield* command({ command: "checkNow" });

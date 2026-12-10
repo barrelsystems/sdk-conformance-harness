@@ -13,7 +13,6 @@ describe("runAllScenarios", () => {
       const url = yield* startStubTestService();
       const finalized: string[] = [];
       const backends = new Set<unknown>();
-      const keys = new Set<string>();
 
       const scenarios: Scenario[] = [
         { name: "assertion", tier: 1, run: () => Effect.fail("assertion failed") },
@@ -29,7 +28,6 @@ describe("runAllScenarios", () => {
             Effect.gen(function* () {
               expect(finalized).toHaveLength(backends.size);
               backends.add(context.backend);
-              keys.add(context.keypair.publicKeyPem);
 
               yield* scenario.run(context).pipe(
                 Effect.ensuring(
@@ -50,7 +48,6 @@ describe("runAllScenarios", () => {
 
       expect(finalized).toEqual(scenarios.map(({ name }) => name));
       expect(backends.size).toBe(3);
-      expect(keys.size).toBe(3);
     }).pipe(Effect.scoped, Effect.runPromise));
 
   it("destroys an adapter even when its scenario assertion fails", () =>

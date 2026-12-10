@@ -1,7 +1,6 @@
 import type * as Effect from "effect/Effect";
 import type { HttpApiClient } from "effect/http-api";
 import type { TestServiceHttpApi } from "../protocol/testServiceApi.js";
-import type { TestKeypair } from "../protocol/signing.js";
 import type { MockBackendHandle } from "../fixtures/mockBackend.js";
 
 type TestServiceClient = HttpApiClient.ForApi<typeof TestServiceHttpApi>;
@@ -11,7 +10,6 @@ type TestServiceClient = HttpApiClient.ForApi<typeof TestServiceHttpApi>;
  * directly instead of re-deriving or re-inlining this shape. */
 export interface ScenarioContext {
   readonly backend: MockBackendHandle;
-  readonly keypair: TestKeypair;
   readonly testService: TestServiceClient;
 }
 

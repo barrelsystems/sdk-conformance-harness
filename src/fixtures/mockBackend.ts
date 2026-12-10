@@ -8,11 +8,7 @@ import * as Ref from "effect/Ref";
 import { HttpRouter } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 import { MockBackendHttpApi } from "../protocol/mockBackendApi.js";
-import type {
-  CheckInRequest,
-  CheckInResponse,
-  PreActionCheckRequest,
-} from "../protocol/wireContract.js";
+import type { CheckInRequest, CheckInResponse } from "../protocol/wireContract.js";
 import { serveHttpApiOnEphemeralPort } from "./serveHttpApi.js";
 
 /** The scripted response the next check-in call returns -- set by a
@@ -37,12 +33,6 @@ export interface MockBackendHandle {
   /** The largest number of check-in requests this backend has ever had
    * in flight at once -- how a no-overlap scenario would observe overlap. */
   readonly peakConcurrentCheckIns: () => Effect.Effect<number>;
-  readonly setNextPreActionCheckResponse: (response: CheckInResponse) => Effect.Effect<void>;
-  readonly setNextPreActionCheckDelay: (duration: Duration.Input | null) => Effect.Effect<void>;
-  readonly setNextPreActionCheckFailure: (options: {
-    readonly shouldFail: boolean;
-  }) => Effect.Effect<void>;
-  readonly receivedPreActionChecks: () => Effect.Effect<ReadonlyArray<PreActionCheckRequest>>;
 }
 
 /** Caller provides a `Scope` (e.g. via `Effect.scoped`) spanning however long
@@ -59,11 +49,6 @@ export function startMockBackend() {
     const nextFailure = yield* Ref.make(false);
     const inFlight = yield* Ref.make(0);
     const peakInFlight = yield* Ref.make(0);
-    const preActionDelay = yield* Ref.make<Duration.Input | null>(null);
-    const preActionFailure = yield* Ref.make(false);
-    const nextPreActionResponse = yield* Ref.make<CheckInResponse | null>(null);
-    const receivedPreActionChecks = yield* Ref.make<ReadonlyArray<PreActionCheckRequest>>([]);
-
     const respond = Effect.fn("mockBackend.respond")(function* (request: CheckInRequest) {
       yield* Ref.update(received, (log) => [...log, request]);
 
@@ -73,42 +58,17 @@ export function startMockBackend() {
       );
     });
 
-    const respondToPreActionCheck = Effect.fn("mockBackend.respondToPreActionCheck")(function* (
-      request: PreActionCheckRequest,
-    ) {
-      yield* Ref.update(receivedPreActionChecks, (log) => [...log, request]);
-
-      const delay = yield* Ref.get(preActionDelay);
-
-      if (delay !== null) yield* Effect.sleep(delay);
-
-      if (yield* Ref.get(preActionFailure)) {
-        return yield* Effect.die(new Error("mock backend: injected pre-action-check failure"));
-      }
-
-      const response = yield* Ref.get(nextPreActionResponse);
-
-      if (!response)
-        return yield* Effect.die(
-          new Error("mock backend: no pre-action-check response configured for this scenario"),
-        );
-
-      return response;
-    });
-
     const GroupLayer = HttpApiBuilder.group(MockBackendHttpApi, "ingestion", (handlers) =>
-      handlers
-        .handle("checkIn", ({ payload, headers }) =>
-          Effect.gen(function* () {
-            yield* Ref.update(authorization, (log) => [...log, headers.authorization]);
-            yield* Ref.update(rawReceived, (log) => [...log, payload]);
+      handlers.handle("checkIn", ({ payload, headers }) =>
+        Effect.gen(function* () {
+          yield* Ref.update(authorization, (log) => [...log, headers.authorization]);
+          yield* Ref.update(rawReceived, (log) => [...log, payload]);
 
-            return yield* respond(
-              yield* Schema.decodeUnknownEffect(CheckInRequestSchema)(payload).pipe(Effect.orDie),
-            );
-          }),
-        )
-        .handle("preActionCheck", ({ payload }) => respondToPreActionCheck(payload)),
+          return yield* respond(
+            yield* Schema.decodeUnknownEffect(CheckInRequestSchema)(payload).pipe(Effect.orDie),
+          );
+        }),
+      ),
     );
 
     const routerLayer = HttpApiBuilder.layer(MockBackendHttpApi).pipe(
@@ -139,13 +99,6 @@ export function startMockBackend() {
       setNextCheckInFailure: ({ shouldFail }: { readonly shouldFail: boolean }) =>
         Ref.set(nextFailure, shouldFail),
       peakConcurrentCheckIns: () => Ref.get(peakInFlight),
-      setNextPreActionCheckResponse: (response: CheckInResponse) =>
-        Ref.set(nextPreActionResponse, response),
-      setNextPreActionCheckDelay: (duration: Duration.Input | null) =>
-        Ref.set(preActionDelay, duration),
-      setNextPreActionCheckFailure: ({ shouldFail }: { readonly shouldFail: boolean }) =>
-        Ref.set(preActionFailure, shouldFail),
-      receivedPreActionChecks: () => Ref.get(receivedPreActionChecks),
     };
   });
 }

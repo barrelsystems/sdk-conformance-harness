@@ -1,4 +1,4 @@
-import { randomUUID, webcrypto } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
@@ -7,62 +7,17 @@ import { FetchHttpClient, HttpClient, HttpClientRequest, HttpRouter } from "effe
 import { HttpApiBuilder } from "effect/http-api";
 import { referenceJitterFraction } from "../protocol/jitter.js";
 import { TestServiceHttpApi } from "../protocol/testServiceApi.js";
-import {
-  UpdateEligibility,
-  type UpdateState,
-  type CheckInResponse,
-} from "../protocol/wireContract.js";
+import { CheckInResponse, type UpdateState } from "../protocol/wireContract.js";
 import { serveHttpApiOnEphemeralPort } from "../fixtures/serveHttpApi.js";
 
 interface AdapterInstance {
   readonly installationId: string;
   readonly checkInBaseUrl: string;
-  readonly publicKeyPem: string;
   readonly channel: string;
   readonly credential: string;
   state: UpdateState;
-  updateEligibility: UpdateEligibility | null;
   activity: { checks: number; downloads: number; applies: number };
   readonly checkInInFlight: Ref.Ref<boolean>;
-}
-
-function pemToDer(pem: string): Uint8Array {
-  const base64Body = pem.replace(/-{5}(BEGIN|END) PUBLIC KEY-{5}/g, "").replace(/\s+/g, "");
-
-  return Uint8Array.from(Buffer.from(base64Body, "base64"));
-}
-
-/** Shared by `checkNow` and `preActionCheck` below -- both get back a
- * signed `UpdateEligibility` the same way and must reject it identically on
- * a bad signature, so the verify step lives in one place. */
-function verifyUpdateEligibilitySignature(adapter: AdapterInstance, body: CheckInResponse) {
-  return Effect.gen(function* () {
-    const key = yield* Effect.promise(() =>
-      webcrypto.subtle.importKey(
-        "spki",
-        pemToDer(adapter.publicKeyPem),
-        { name: "Ed25519" },
-        false,
-        ["verify"],
-      ),
-    );
-
-    const verified = yield* Effect.promise(() =>
-      webcrypto.subtle.verify(
-        "Ed25519",
-        key,
-        Uint8Array.from(Buffer.from(body.signature, "base64")),
-        new TextEncoder().encode(body.updateEligibility),
-      ),
-    );
-
-    if (!verified)
-      return yield* Effect.die(
-        new Error("stub test service: update-eligibility signature did not verify"),
-      );
-
-    return yield* Schema.decodeUnknownEffect(UpdateEligibility)(JSON.parse(body.updateEligibility));
-  });
 }
 
 /** A minimal, real check-in implementation -- not a production adapter,
@@ -102,12 +57,10 @@ const checkNow = Effect.fn("stubTestService.checkNow")(function* (adapter: Adapt
       ),
     );
 
-    const body = (yield* response.json) as CheckInResponse;
+    yield* Schema.decodeUnknownEffect(CheckInResponse)(yield* response.json);
 
     if (["idle", "failed", "update-cancelled"].includes(adapter.state.type))
       adapter.activity.checks++;
-
-    adapter.updateEligibility = yield* verifyUpdateEligibilitySignature(adapter, body);
   }).pipe(
     // Fail-open: any failure here (network, decode, bad signature) leaves
     // `state` exactly as it was, never a crash or a surfaced error.
@@ -115,32 +68,6 @@ const checkNow = Effect.fn("stubTestService.checkNow")(function* (adapter: Adapt
     Effect.catchCause(() => Effect.void),
     Effect.ensuring(Ref.set(adapter.checkInInFlight, false)),
   );
-});
-
-/** The pre-action endpoint verifies a fresh decision without replacing the periodic check-in workflow. */
-const preActionCheck = Effect.fn("stubTestService.preActionCheck")(function* (
-  adapter: AdapterInstance,
-  stage: "pre-download" | "pre-apply",
-) {
-  const client = yield* HttpClient.HttpClient;
-
-  const response = yield* client.execute(
-    HttpClientRequest.post(`${adapter.checkInBaseUrl}/pre-action-check`).pipe(
-      HttpClientRequest.setHeader("authorization", `Bearer ${adapter.credential}`),
-      HttpClientRequest.bodyJsonUnsafe({
-        protocolVersion: 1,
-        installationId: adapter.installationId,
-        stage,
-      }),
-    ),
-  );
-
-  const body = (yield* response.json) as CheckInResponse;
-  const updateEligibility = yield* verifyUpdateEligibilitySignature(adapter, body);
-
-  adapter.updateEligibility = updateEligibility;
-
-  return updateEligibility.type;
 });
 
 /** Caller provides a `Scope` spanning however long this stub must stay
@@ -174,11 +101,9 @@ export function startStubTestService({
               next.set(id, {
                 installationId: randomUUID(),
                 checkInBaseUrl: payload.checkInBaseUrl,
-                publicKeyPem: payload.publicKeyPem,
                 channel: payload.channel ?? "stable",
                 credential,
                 state: { type: "idle" },
-                updateEligibility: null,
                 activity: { checks: 0, downloads: 0, applies: 0 },
                 checkInInFlight,
               });
@@ -217,21 +142,11 @@ export function startStubTestService({
             }
 
             if (payload.command === "runAction") {
-              const eligibilityType = yield* preActionCheck(adapter, payload.stage).pipe(
-                Effect.timeout("10 seconds"),
-                Effect.catchCause(() => Effect.succeed("unrestricted")),
-              );
-
-              if (eligibilityType !== "held") {
-                if (payload.stage === "pre-download") adapter.activity.downloads++;
-                else adapter.activity.applies++;
-              }
+              if (payload.stage === "pre-download") adapter.activity.downloads++;
+              else adapter.activity.applies++;
 
               return { result: { ...adapter.activity } };
             }
-
-            if (payload.command === "getUpdateEligibility")
-              return { result: adapter.updateEligibility };
 
             if (payload.command === "getUpdateState") return { result: adapter.state };
             if (payload.command === "getLastUpdateError") return { result: null };

@@ -5,7 +5,7 @@ import type { Scenario, ScenarioContext } from "../runner/scenario.js";
 import type { AdapterCommand, CreateAdapterRequest } from "../protocol/testServiceApi.js";
 import { updaterActivity, withAdapter as withRuntimeAdapter } from "../fixtures/adapterFixture.js";
 
-import { applyingStateSync } from "./preActionCheck.js";
+import { applyingStateSync } from "./nativeActions.js";
 import { referenceJitterFraction } from "../protocol/jitter.js";
 
 type Command = (payload: AdapterCommand) => Effect.Effect<unknown, unknown>;
@@ -16,13 +16,7 @@ function withAdapter(
   run: (command: Command) => Effect.Effect<void, unknown>,
 ) {
   return Effect.gen(function* () {
-    const signed = yield* context.keypair.sign({
-      type: "held",
-      issuedAt: new Date().toISOString(),
-      environment: "test",
-    });
-
-    yield* context.backend.setNextResponse({ protocolVersion: 1, ...signed });
+    yield* context.backend.setNextResponse({ protocolVersion: 1 });
     yield* withRuntimeAdapter(context, run, config);
   });
 }

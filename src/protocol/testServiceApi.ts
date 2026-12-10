@@ -13,7 +13,6 @@ export const CreateAdapterRequest = Schema.Struct({
   checkInIntervalMs: Schema.optionalKey(Schema.Number),
   lifecycle: Schema.optionalKey(Schema.Boolean),
   installationPersistence: Schema.optionalKey(Schema.Literal("failed")),
-  publicKeyPem: Schema.String,
   /** Reported verbatim on check-in; omission uses the SDK default. */
   channel: Schema.optionalKey(Schema.String),
 });
@@ -57,7 +56,6 @@ export const AdapterCommand = Schema.Union([
   }),
   Schema.Struct({ command: Schema.Literal("checkNow") }),
   Schema.Struct({ command: Schema.Literal("getUpdateState") }),
-  Schema.Struct({ command: Schema.Literal("getUpdateEligibility") }),
   Schema.Struct({ command: Schema.Literal("getUpdaterActivity") }),
   Schema.Struct({
     command: Schema.Literal("prepareAction"),

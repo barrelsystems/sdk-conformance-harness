@@ -62,12 +62,7 @@ export function startCheckInFaultProxy(backendUrl: string) {
             return;
           }
 
-          const path =
-            incoming.url === "/check-in"
-              ? "/check-in"
-              : incoming.url === "/pre-action-check"
-                ? "/pre-action-check"
-                : undefined;
+          const path = incoming.url === "/check-in" ? "/check-in" : undefined;
 
           if (!path) {
             response.writeHead(400).end();
