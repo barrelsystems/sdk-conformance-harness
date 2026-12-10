@@ -4,12 +4,10 @@ import { cadenceResilienceScenarios } from "../scenarios/cadenceResilience.js";
 import { failOpenScenarios } from "../scenarios/failOpen.js";
 import { bufferedFactsScenarios } from "../scenarios/bufferedFacts.js";
 import { happyPathCheckIn } from "../scenarios/happyPathCheckIn.js";
-import { preActionCheckScenarios } from "../scenarios/preActionCheck.js";
-import { updateEligibilityScenarios } from "../scenarios/updateEligibility.js";
+import { nativeActions } from "../scenarios/nativeActions.js";
 import { resilienceScenarios } from "../scenarios/resilience.js";
 
-/** Every scenario needing the check-in handshake (mock backend + signed
- * keypair) -- gated on `supportsCheckIn`, since a test service without it
+/** Every scenario needing the check-in handshake (mock backend) -- gated on `supportsCheckIn`, since a test service without it
  * can't run any of these. */
 const CHECK_IN_SCENARIOS: ReadonlyArray<Scenario> = [
   happyPathCheckIn,
@@ -17,9 +15,8 @@ const CHECK_IN_SCENARIOS: ReadonlyArray<Scenario> = [
   ...resilienceScenarios,
   ...failOpenScenarios,
   ...cadenceResilienceScenarios,
-  ...updateEligibilityScenarios,
   ...bufferedFactsScenarios,
-  ...preActionCheckScenarios,
+  nativeActions,
 ];
 
 export function scenariosFor(capabilities: {

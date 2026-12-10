@@ -9,13 +9,7 @@ export const boundedCheckInTimeoutFailsOpen: Scenario = {
   tier: 1,
   run: (context) =>
     Effect.gen(function* () {
-      const signed = yield* context.keypair.sign({
-        type: "held",
-        issuedAt: new Date().toISOString(),
-        environment: "test",
-      });
-
-      yield* context.backend.setNextResponse({ protocolVersion: 1, ...signed });
+      yield* context.backend.setNextResponse({ protocolVersion: 1 });
 
       yield* withAdapter(context, (command) =>
         Effect.gen(function* () {
@@ -52,7 +46,6 @@ export const checkInFailureFailsOpen: Scenario = {
           yield* command({ command: "checkNow" });
           strictEqual((yield* context.backend.receivedCheckIns()).length, before + 1);
           deepStrictEqual(yield* command({ command: "getUpdateState" }), { type: "idle" });
-          strictEqual(yield* command({ command: "getUpdateEligibility" }), null);
         }),
       );
     }),
@@ -63,13 +56,7 @@ export const noOverlappingCheckInAttempts: Scenario = {
   tier: 1,
   run: (context) =>
     Effect.gen(function* () {
-      const signed = yield* context.keypair.sign({
-        type: "held",
-        issuedAt: new Date().toISOString(),
-        environment: "test",
-      });
-
-      yield* context.backend.setNextResponse({ protocolVersion: 1, ...signed });
+      yield* context.backend.setNextResponse({ protocolVersion: 1 });
 
       yield* withAdapter(context, (command) =>
         Effect.gen(function* () {

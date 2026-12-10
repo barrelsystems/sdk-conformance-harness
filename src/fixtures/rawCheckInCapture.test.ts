@@ -8,8 +8,6 @@ it("retains raw check-in fields that schema decoding would otherwise strip", () 
 
     yield* backend.setNextResponse({
       protocolVersion: 1,
-      updateEligibility: "{}",
-      signature: "test",
     });
 
     const request = {

@@ -1,7 +1,6 @@
 import * as Effect from "effect/Effect";
 import { describe, expect, it } from "vitest";
-import { preActionCheckScenarios } from "../scenarios/preActionCheck.js";
-import { updateEligibilityScenarios } from "../scenarios/updateEligibility.js";
+import { nativeActions } from "../scenarios/nativeActions.js";
 import {
   boundedCheckInTimeoutFailsOpen,
   checkInFailureFailsOpen,
@@ -11,7 +10,7 @@ import {
 import { startStubTestService } from "../testing/stubTestService.js";
 import { runAllScenarios } from "./runAll.js";
 
-describe("resilience and pre-action-check scenarios against the real stub test service", () => {
+describe("resilience and native-action scenarios against the real stub test service", () => {
   it("passes the deterministic resilience scenarios (excludes the slow bounded-timeout one)", () =>
     Effect.gen(function* () {
       const testServiceBaseUrl = yield* startStubTestService();
@@ -28,15 +27,12 @@ describe("resilience and pre-action-check scenarios against the real stub test s
       ]);
     }).pipe(Effect.scoped, Effect.runPromise));
 
-  it("checks eligibility and guarded actions through real HTTP", () =>
+  it("checks native actions without backend authorization", () =>
     Effect.gen(function* () {
       const testServiceBaseUrl = yield* startStubTestService();
 
       // Real SDK conformance owns the slow deadline checks; this fixture only validates plumbing.
-      const scenarios = [
-        ...updateEligibilityScenarios,
-        ...preActionCheckScenarios.filter(({ tier }) => tier === 1),
-      ];
+      const scenarios = [nativeActions];
 
       const results = yield* runAllScenarios(testServiceBaseUrl, scenarios);
 

@@ -8,13 +8,7 @@ export const wireIdentity: Scenario = {
   tier: 1,
   run: (context) =>
     Effect.gen(function* () {
-      const signed = yield* context.keypair.sign({
-        type: "held",
-        issuedAt: new Date().toISOString(),
-        environment: "test",
-      });
-
-      yield* context.backend.setNextResponse({ protocolVersion: 1, ...signed });
+      yield* context.backend.setNextResponse({ protocolVersion: 1 });
 
       yield* withAdapter(context, (command) =>
         Effect.gen(function* () {

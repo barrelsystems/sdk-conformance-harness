@@ -2,26 +2,16 @@ import * as Effect from "effect/Effect";
 import { withAdapter } from "../fixtures/adapterFixture.js";
 import type { Scenario } from "../runner/scenario.js";
 
-/** An unrestricted decision preserves idle state and reports both default and verbatim channel keys. */
+/** An acknowledged check-in preserves idle state and reports both default and verbatim channel keys. */
 export const happyPathCheckIn: Scenario = {
-  name: "an unrestricted eligibility leaves the adapter idle",
+  name: "an acknowledged check-in leaves the adapter idle",
   tier: 1,
   run: (context) =>
     Effect.gen(function* () {
-      const { backend, keypair } = context;
+      const { backend } = context;
 
       for (const channel of [undefined, "Beta / Custom", ""]) {
-        const signed = yield* keypair.sign({
-          type: "unrestricted",
-          issuedAt: new Date().toISOString(),
-          environment: "conformance-harness",
-        });
-
-        yield* backend.setNextResponse({
-          protocolVersion: 1,
-          updateEligibility: signed.updateEligibility,
-          signature: signed.signature,
-        });
+        yield* backend.setNextResponse({ protocolVersion: 1 });
 
         yield* withAdapter(
           context,
@@ -50,7 +40,7 @@ export const happyPathCheckIn: Scenario = {
               ) {
                 return yield* Effect.die(
                   new Error(
-                    `expected adapter state "idle" after an unrestricted update eligibility, got ${JSON.stringify(state.result)}`,
+                    `expected adapter state "idle" after a check-in acknowledgement, got ${JSON.stringify(state.result)}`,
                   ),
                 );
               }

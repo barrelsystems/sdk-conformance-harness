@@ -20,7 +20,6 @@ export function withAdapter(
     api.createAdapter({
       payload: {
         checkInBaseUrl: context.backend.baseUrl,
-        publicKeyPem: context.keypair.publicKeyPem,
         ...config,
       },
     }),
